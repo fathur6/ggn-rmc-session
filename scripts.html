@@ -1,0 +1,1022 @@
+<script>
+
+/*****************************************************************
+ * PROJECT:
+ * Research Methodology Course
+ * Programme Category & Class Schedule
+ *
+ * FILE:
+ * scripts.html
+ *
+ * PURPOSE:
+ * Controls the schedule display, selected category highlighting,
+ * automatic page behaviour and utility functions.
+ *****************************************************************/
+
+
+/*===============================================================
+  1. GLOBAL VARIABLES
+===============================================================*/
+
+/**
+ * Stores the programme category currently selected by the user.
+ */
+let currentCategory = '';
+
+
+/**
+ * Stores the schedule currently displayed on the page.
+ */
+let currentSchedule = [];
+
+
+/*===============================================================
+  2. PAGE INITIALISATION
+===============================================================*/
+
+/**
+ * Runs automatically after the webpage has fully loaded.
+ *
+ * If the user returns from the Programme Category Reference page
+ * with a category in the URL, the corresponding schedule will
+ * open automatically.
+ *
+ * Example URL:
+ * ?page=home&category=Science
+ */
+document.addEventListener('DOMContentLoaded', function() {
+  loadCategoryFromUrl();
+});
+
+
+/**
+ * Reads the category value from the webpage URL.
+ *
+ * Example:
+ * ?page=home&category=Science
+ */
+function loadCategoryFromUrl() {
+  const urlParameters = new URLSearchParams(window.location.search);
+
+  const categoryFromUrl = urlParameters.get('category');
+
+  if (!categoryFromUrl) {
+    return;
+  }
+
+  const allowedCategories = [
+    'Science',
+    'Science & Technology',
+    'Social Science'
+  ];
+
+  if (allowedCategories.includes(categoryFromUrl)) {
+    loadSchedule(categoryFromUrl, null);
+  }
+}
+/*===============================================================
+  3. PAGE NAVIGATION
+===============================================================*/
+
+/**
+ * Opens another page within the deployed web application.
+ *
+ * @param {string} pageName
+ *        Page requested by the user.
+ *
+ * @param {HTMLElement|null} clickedElement
+ *        Link or button clicked by the user.
+ */
+function navigateToPage(pageName, clickedElement) {
+  showNavigationLoading(clickedElement);
+
+  google.script.run
+    .withSuccessHandler(function(webAppUrl) {
+      if (!webAppUrl) {
+        restoreNavigationElement(clickedElement);
+
+        alert(
+          'The webpage URL could not be identified. ' +
+          'Please refresh the page and try again.'
+        );
+
+        return;
+      }
+
+      const destination =
+        webAppUrl +
+        '?page=' +
+        encodeURIComponent(pageName);
+
+      window.top.location.href = destination;
+    })
+    .withFailureHandler(function(error) {
+      console.error(
+        'Navigation error:',
+        error
+      );
+
+      restoreNavigationElement(clickedElement);
+
+      alert(
+        'Unable to open the requested page. ' +
+        'Please refresh the webpage and try again.'
+      );
+    })
+    .getWebAppUrl();
+}
+
+
+/**
+ * Shows visual feedback while the next page is loading.
+ *
+ * @param {HTMLElement|null} element
+ *        Link or button selected by the user.
+ */
+function showNavigationLoading(element) {
+  if (!element) {
+    return;
+  }
+
+  element.dataset.originalText =
+    element.textContent.trim();
+
+  element.textContent =
+    'Loading…';
+
+  element.classList.add(
+    'navigation-loading'
+  );
+
+  if ('disabled' in element) {
+    element.disabled = true;
+  }
+
+  element.setAttribute(
+    'aria-busy',
+    'true'
+  );
+}
+
+
+/**
+ * Restores a navigation element if page loading fails.
+ *
+ * @param {HTMLElement|null} element
+ *        Link or button previously selected.
+ */
+function restoreNavigationElement(element) {
+  if (!element) {
+    return;
+  }
+
+  if (element.dataset.originalText) {
+    element.textContent =
+      element.dataset.originalText;
+  }
+
+  element.classList.remove(
+    'navigation-loading'
+  );
+
+  if ('disabled' in element) {
+    element.disabled = false;
+  }
+
+  element.removeAttribute(
+    'aria-busy'
+  );
+}
+/*===============================================================
+  3. LOAD SCHEDULE
+===============================================================*/
+
+/**
+ * Retrieves and displays the schedule for the selected category.
+ *
+ * @param {string} groupName
+ *        Programme category selected by the user.
+ *
+ * @param {HTMLElement|null} clickedButton
+ *        Category button clicked by the user.
+ */
+function loadSchedule(groupName, clickedButton) {
+  currentCategory = groupName;
+
+  const scheduleSection =
+    document.getElementById('scheduleSection');
+
+  const scheduleTitle =
+    document.getElementById('scheduleTitle');
+
+  const scheduleList =
+    document.getElementById('scheduleList');
+
+  if (!scheduleSection || !scheduleTitle || !scheduleList) {
+    console.error(
+      'One or more schedule page elements could not be found.'
+    );
+
+    return;
+  }
+
+  removeCategoryHighlight();
+
+  if (clickedButton) {
+    clickedButton.classList.add('active-category');
+  } else {
+    highlightCategoryButton(groupName);
+  }
+
+  scheduleSection.classList.remove('hidden');
+
+  scheduleTitle.textContent =
+    getCategoryDisplayName(groupName) + ' Class Schedule';
+
+  scheduleList.innerHTML = `
+    <div class="loading-message">
+      Loading schedule...
+    </div>
+  `;
+
+  google.script.run
+    .withSuccessHandler(function(schedule) {
+      currentSchedule = Array.isArray(schedule)
+        ? schedule
+        : [];
+
+      displaySchedule(currentSchedule);
+
+      scrollToSchedule();
+    })
+    .withFailureHandler(showScheduleError)
+    .getScheduleByGroup(groupName);
+}
+
+
+/*===============================================================
+  4. DISPLAY SCHEDULE TABLE
+===============================================================*/
+
+/**
+ * Builds and displays the complete schedule table.
+ *
+ * @param {Object[]} schedule
+ *        Schedule records returned by Code.gs.
+ */
+function displaySchedule(schedule) {
+  const scheduleList =
+    document.getElementById('scheduleList');
+
+  if (!scheduleList) {
+    return;
+  }
+
+  if (!Array.isArray(schedule) || schedule.length === 0) {
+    scheduleList.innerHTML = `
+      <div class="empty-message">
+        No schedule is currently available for this category.
+      </div>
+    `;
+
+    return;
+  }
+
+  const rows = schedule
+    .map(function(session, index) {
+      return createScheduleRow(session, index);
+    })
+    .join('');
+
+  scheduleList.innerHTML = `
+    <div class="schedule-table-wrapper">
+
+      <table class="schedule-table">
+
+        <thead>
+          <tr>
+            <th>Session</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Topic</th>
+            <th>Lecturer</th>
+            <th>Mode</th>
+            <th>Notes</th>
+            <th>Meeting</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          ${rows}
+        </tbody>
+
+      </table>
+
+    </div>
+  `;
+}
+
+
+/**
+ * Creates one row in the schedule table.
+ *
+ * @param {Object} session
+ *        One schedule record.
+ *
+ * @param {number} index
+ *        Position of the schedule record.
+ *
+ * @return {string}
+ *         HTML for one schedule row.
+ */
+function createScheduleRow(session, index) {
+  const meetingContent =
+    createMeetingButton(session.meetingLink);
+
+  const startTime =
+    escapeHtml(session.startTime || '');
+
+  const endTime =
+    escapeHtml(session.endTime || '');
+
+  const timeDisplay =
+    endTime
+      ? `${startTime} – ${endTime}`
+      : startTime;
+
+  return `
+    <tr>
+
+      <td>
+        ${index + 1}
+      </td>
+
+      <td>
+        ${escapeHtml(session.date || '-')}
+      </td>
+
+      <td>
+        ${timeDisplay || '-'}
+      </td>
+
+      <td>
+        ${escapeHtml(session.topic || '-')}
+      </td>
+
+      <td>
+        ${escapeHtml(session.lecturer || '-')}
+      </td>
+
+      <td>
+        ${escapeHtml(session.mode || '-')}
+      </td>
+
+      <td>
+        ${escapeHtml(session.notes || '-')}
+      </td>
+
+      <td>
+        ${meetingContent}
+      </td>
+
+    </tr>
+  `;
+}
+
+
+/**
+ * Creates the Join Meeting button.
+ *
+ * @param {string} meetingLink
+ *        Online meeting URL.
+ *
+ * @return {string}
+ *         Meeting button or pending message.
+ */
+function createMeetingButton(meetingLink) {
+  const cleanLink =
+    String(meetingLink || '').trim();
+
+  if (!cleanLink) {
+    return `
+      <span class="link-pending">
+        To be updated
+      </span>
+    `;
+  }
+
+  return `
+    <a
+      class="meeting-button"
+      href="${escapeHtml(cleanLink)}"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Join Meeting
+    </a>
+  `;
+}
+
+
+/*===============================================================
+  5. CATEGORY BUTTON HIGHLIGHT
+===============================================================*/
+
+/**
+ * Removes the selected appearance from all category buttons.
+ */
+function removeCategoryHighlight() {
+  document
+    .querySelectorAll('.group-button')
+    .forEach(function(button) {
+      button.classList.remove('active-category');
+    });
+}
+
+
+/**
+ * Highlights the button corresponding to the selected category.
+ *
+ * Used when the schedule is opened from another page or URL.
+ *
+ * @param {string} groupName
+ *        Selected programme category.
+ */
+function highlightCategoryButton(groupName) {
+  const buttonMap = {
+    'Science': 'scienceButton',
+    'Science & Technology': 'technologyButton',
+    'Social Science': 'socialButton'
+  };
+
+  const buttonId =
+    buttonMap[groupName];
+
+  if (!buttonId) {
+    return;
+  }
+
+  const button =
+    document.getElementById(buttonId);
+
+  if (button) {
+    button.classList.add('active-category');
+  }
+}
+
+
+/**
+ * Returns the category name used for display on the webpage.
+ *
+ * @param {string} groupName
+ *        Category stored in the Google Sheet.
+ *
+ * @return {string}
+ *         User-friendly category name.
+ */
+function getCategoryDisplayName(groupName) {
+  if (groupName === 'Social Science') {
+    return 'Social Sciences';
+  }
+
+  return groupName;
+}
+
+
+/*===============================================================
+  6. PAGE MOVEMENT
+===============================================================*/
+
+/**
+ * Scrolls smoothly to the selected schedule.
+ */
+function scrollToSchedule() {
+  const scheduleSection =
+    document.getElementById('scheduleSection');
+
+  if (!scheduleSection) {
+    return;
+  }
+
+  window.setTimeout(function() {
+    scheduleSection.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    });
+  }, 150);
+}
+
+
+/**
+ * Scrolls back to the category selection section.
+ *
+ * This function is retained for possible future use.
+ */
+function returnToCategories() {
+  const categorySection =
+    document.getElementById('categories');
+
+  if (!categorySection) {
+    return;
+  }
+
+  categorySection.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start'
+  });
+}
+
+
+/*===============================================================
+  7. ERROR HANDLING
+===============================================================*/
+
+/**
+ * Displays an error message if the schedule cannot be loaded.
+ *
+ * @param {Object} error
+ *        Error returned by Apps Script.
+ */
+function showScheduleError(error) {
+  console.error(
+    'Schedule loading error:',
+    error
+  );
+
+  const scheduleList =
+    document.getElementById('scheduleList');
+
+  if (!scheduleList) {
+    return;
+  }
+
+  scheduleList.innerHTML = `
+    <div class="error-message">
+      Unable to load the schedule.
+      Please contact the RMC coordinator.
+    </div>
+  `;
+}
+/*===============================================================
+  8. DOWNLOAD CLICKABLE PDF
+===============================================================*/
+
+/**
+ * Requests a selectable and clickable PDF from Apps Script.
+ */
+function downloadCurrentSchedule() {
+  if (!currentCategory) {
+    alert(
+      'Please select a programme category before downloading.'
+    );
+
+    return;
+  }
+
+  if (
+    !Array.isArray(currentSchedule) ||
+    currentSchedule.length === 0
+  ) {
+    alert(
+      'There is no schedule available to download.'
+    );
+
+    return;
+  }
+
+  const downloadButton =
+    document.getElementById(
+      'downloadScheduleButton'
+    );
+
+  showPdfDownloadLoading(
+    downloadButton
+  );
+
+  google.script.run
+    .withSuccessHandler(function(result) {
+      restorePdfDownloadButton(
+        downloadButton
+      );
+
+      if (
+        !result ||
+        !result.success ||
+        !result.base64
+      ) {
+        alert(
+          'The PDF could not be generated. ' +
+          'Please try again.'
+        );
+
+        return;
+      }
+
+      downloadBase64Pdf(
+        result.base64,
+        result.fileName,
+        result.mimeType
+      );
+    })
+    .withFailureHandler(function(error) {
+      console.error(
+        'PDF download error:',
+        error
+      );
+
+      restorePdfDownloadButton(
+        downloadButton
+      );
+
+      alert(
+        'Unable to generate the PDF schedule. ' +
+        'Please try again or contact the RMC coordinator.'
+      );
+    })
+    .generateSchedulePdf(
+      currentCategory
+    );
+}
+
+
+/**
+ * Shows the PDF generation status.
+ *
+ * @param {HTMLElement|null} button Download button.
+ */
+function showPdfDownloadLoading(button) {
+  if (!button) {
+    return;
+  }
+
+  button.dataset.originalText =
+    button.textContent.trim();
+
+  button.textContent =
+    'Generating PDF…';
+
+  button.disabled = true;
+
+  button.classList.add(
+    'navigation-loading'
+  );
+}
+
+
+/**
+ * Restores the download button.
+ *
+ * @param {HTMLElement|null} button Download button.
+ */
+function restorePdfDownloadButton(button) {
+  if (!button) {
+    return;
+  }
+
+  button.textContent =
+    button.dataset.originalText ||
+    'Download Schedule';
+
+  button.disabled = false;
+
+  button.classList.remove(
+    'navigation-loading'
+  );
+}
+
+
+/**
+ * Converts Base64 PDF data into a browser download.
+ *
+ * @param {string} base64 PDF Base64 data.
+ * @param {string} fileName Download filename.
+ * @param {string} mimeType File MIME type.
+ */
+function downloadBase64Pdf(
+  base64,
+  fileName,
+  mimeType
+) {
+  const byteCharacters =
+    window.atob(base64);
+
+  const byteNumbers =
+    new Array(
+      byteCharacters.length
+    );
+
+  for (
+    let index = 0;
+    index < byteCharacters.length;
+    index++
+  ) {
+    byteNumbers[index] =
+      byteCharacters.charCodeAt(index);
+  }
+
+  const byteArray =
+    new Uint8Array(byteNumbers);
+
+  const blob =
+    new Blob(
+      [byteArray],
+      {
+        type:
+          mimeType ||
+          'application/pdf'
+      }
+    );
+
+  const downloadUrl =
+    URL.createObjectURL(blob);
+
+  const downloadLink =
+    document.createElement('a');
+
+  downloadLink.href =
+    downloadUrl;
+
+  downloadLink.download =
+    fileName ||
+    'RMC_Schedule.pdf';
+
+  document.body.appendChild(
+    downloadLink
+  );
+
+  downloadLink.click();
+
+  downloadLink.remove();
+
+  window.setTimeout(function() {
+    URL.revokeObjectURL(
+      downloadUrl
+    );
+  }, 1000);
+}
+/*===============================================================
+  9. GOOGLE CALENDAR
+  Calendar functions will be added later.
+===============================================================*/
+
+
+/*===============================================================
+  10. STATUS AND CURRENT-WEEK FUNCTIONS
+  Status badges and current-week highlighting will be added later.
+===============================================================*/
+/*===============================================================
+  11. PROGRAMME CATEGORY REFERENCE
+===============================================================*/
+
+/**
+ * Faculty and institute mapping for the programme category page.
+ */
+const facultyCategoryData = [
+  {
+    faculty: 'Example Faculty of Medicine',
+    category: 'Science'
+  },
+  {
+    faculty: 'Example Faculty of Health Sciences',
+    category: 'Science'
+  },
+  {
+    faculty: 'Example Faculty of Pharmacy',
+    category: 'Science'
+  },
+  {
+    faculty: 'Example Faculty of Bioresources and Food Industry',
+    category: 'Science'
+  },
+  {
+    faculty: 'Example Faculty of Veterinary Medicine',
+    category: 'Science'
+  },
+  {
+    faculty: 'Example Environmental Research Institute',
+    category: 'Science'
+  },
+  {
+    faculty: 'Example Faculty of Informatics and Computing',
+    category: 'Science & Technology'
+  },
+  {
+    faculty: 'Example Faculty of Innovative Design and Technology',
+    category: 'Science & Technology'
+  },
+  {
+    faculty: 'Example Faculty of Law and International Relations',
+    category: 'Social Science'
+  },
+  {
+    faculty: 'Example Faculty of Contemporary Studies',
+    category: 'Social Science'
+  },
+  {
+    faculty: 'Example Faculty of Business and Management',
+    category: 'Social Science'
+  },
+  {
+    faculty: 'Example Faculty of Applied Social Sciences',
+    category: 'Social Science'
+  },
+  {
+    faculty: 'Example Faculty of General Studies',
+    category: 'Social Science'
+  },
+  {
+    faculty: 'Example Faculty of Languages and Communication',
+    category: 'Social Science'
+  },
+  {
+    faculty:
+      'Example Research Institute for Culture and Civilization',
+    category: 'Social Science'
+  }
+];
+
+
+/**
+ * Searches for matching faculties or institutes.
+ */
+function searchFacultyCategory() {
+  const searchInput =
+    document.getElementById('facultySearch');
+
+  const resultContainer =
+    document.getElementById('facultySearchResult');
+
+  if (!searchInput || !resultContainer) {
+    return;
+  }
+
+  const searchValue =
+    searchInput.value
+      .trim()
+      .toLowerCase();
+
+  if (!searchValue) {
+    resultContainer.innerHTML = `
+      <div class="category-no-result">
+        Please enter a faculty or institute name.
+      </div>
+    `;
+
+    return;
+  }
+
+  const matches =
+    facultyCategoryData.filter(function(item) {
+      return item.faculty
+        .toLowerCase()
+        .includes(searchValue);
+    });
+
+  if (matches.length === 0) {
+    resultContainer.innerHTML = `
+      <div class="category-no-result">
+        No matching faculty or institute was found.
+        Please refer to the complete category list below.
+      </div>
+    `;
+
+    return;
+  }
+
+  resultContainer.innerHTML =
+    matches
+      .map(function(item) {
+        return createFacultyResultCard(item);
+      })
+      .join('');
+}
+
+
+/**
+ * Creates one faculty search result card.
+ *
+ * @param {Object} item Faculty and category information.
+ * @return {string} Result-card HTML.
+ */
+function createFacultyResultCard(item) {
+  const displayCategory =
+    getCategoryDisplayName(item.category);
+
+  return `
+    <div class="category-result-card">
+
+      <h3>
+        ${escapeHtml(item.faculty)}
+      </h3>
+
+      <div class="category-result-label">
+        Programme Category:
+        <span class="category-result-name">
+          ${escapeHtml(displayCategory)}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        class="category-result-button"
+        onclick="openCategorySchedule(
+          '${escapeJsString(item.category)}',
+          this
+        )"
+      >
+        View Class Schedule
+      </button>
+
+    </div>
+  `;
+}
+
+
+/**
+ * Opens the homepage and automatically displays the selected
+ * category schedule.
+ *
+ * @param {string} category Selected category.
+ * @param {HTMLElement|null} clickedElement Selected button.
+ */
+function openCategorySchedule(category, clickedElement) {
+  showNavigationLoading(clickedElement);
+
+  google.script.run
+    .withSuccessHandler(function(webAppUrl) {
+      if (!webAppUrl) {
+        restoreNavigationElement(clickedElement);
+        return;
+      }
+
+      const destination =
+        webAppUrl +
+        '?page=home&category=' +
+        encodeURIComponent(category);
+
+      window.top.location.href = destination;
+    })
+    .withFailureHandler(function(error) {
+      console.error(
+        'Category schedule navigation error:',
+        error
+      );
+
+      restoreNavigationElement(clickedElement);
+
+      alert(
+        'Unable to open the selected schedule. ' +
+        'Please try again.'
+      );
+    })
+    .getWebAppUrl();
+}
+
+
+/**
+ * Runs the faculty search when the Enter key is pressed.
+ *
+ * @param {KeyboardEvent} event Keyboard event.
+ */
+function handleFacultySearchKey(event) {
+  if (event.key === 'Enter') {
+    searchFacultyCategory();
+  }
+}
+
+/*===============================================================
+  11. UTILITY FUNCTIONS
+===============================================================*/
+
+/**
+ * Converts unsafe HTML characters into safe text.
+ *
+ * This prevents schedule content from being interpreted as HTML.
+ *
+ * @param {*} value
+ *        Value to be displayed on the webpage.
+ *
+ * @return {string}
+ *         Safely escaped text.
+ */
+function escapeHtml(value) {
+  return String(value || '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+/**
+ * Escapes text used inside an inline JavaScript string.
+ *
+ * @param {*} value Input value.
+ * @return {string} Safe JavaScript string.
+ */
+function escapeJsString(value) {
+  return String(value || '')
+    .replaceAll('\\', '\\\\')
+    .replaceAll("'", "\\'");
+}
+
+</script>

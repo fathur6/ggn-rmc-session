@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <base target="_top">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <!-- =========================================================
+       SHARED STYLES
+  ========================================================== -->
+
+  <?!= include('styles'); ?>
+</head>
+
+<body>
+
+  <!-- =========================================================
+       1. CATEGORY REFERENCE NAVIGATION
+  ========================================================== -->
+
+  <nav class="top-nav">
+
+    <div class="nav-container">
+
+      <div class="site-title">
+        Research Methodology Course
+      </div>
+
+      <ul class="nav-menu">
+
+        <li>
+          <a
+            href="javascript:void(0)"
+            onclick="navigateToPage('home', this)"
+          >
+            Home
+          </a>
+        </li>
+
+        <li>
+          <a
+            href="javascript:void(0)"
+            onclick="navigateToPage('home', this)"
+          >
+            Schedule
+          </a>
+        </li>
+
+        <li>
+          <a href="#contact">
+            Contact
+          </a>
+        </li>
+
+      </ul>
+
+    </div>
+
+  </nav>
+
+
+  <!-- =========================================================
+       2. MAIN PAGE CONTENT
+  ========================================================== -->
+
+  <main class="page-container">
+
+    <!-- =======================================================
+         2.1 PAGE HEADER
+    ======================================================== -->
+
+    <section class="main-header">
+
+      <h1>
+        PROGRAMME CATEGORY REFERENCE
+      </h1>
+
+      <h2>
+        Research Methodology Course
+      </h2>
+
+      <p class="semester">
+        Semester 2, Session 2025/2026
+      </p>
+
+      <div class="gold-divider"></div>
+
+    </section>
+
+
+    <!-- =======================================================
+         2.2 FACULTY SEARCH
+    ======================================================== -->
+
+    <section class="category-search-section">
+
+      <div class="category-search-heading">
+
+        <h2>
+          Find Your Programme Category
+        </h2>
+
+        <p>
+          Enter part of your faculty or institute name to identify
+          the appropriate RMC programme category.
+        </p>
+
+      </div>
+
+
+      <div class="category-search-row">
+
+        <input
+          type="text"
+          id="facultySearch"
+          class="category-search-input"
+          placeholder="Example: Health Sciences"
+          autocomplete="off"
+          onkeydown="handleFacultySearchKey(event)"
+        >
+
+        <button
+          type="button"
+          class="category-search-button"
+          onclick="searchFacultyCategory()"
+        >
+          Search
+        </button>
+
+      </div>
+
+
+      <div
+        id="facultySearchResult"
+        class="category-search-result"
+      ></div>
+
+    </section>
+
+
+    <!-- =======================================================
+         2.3 PROGRAMME CATEGORY LIST
+    ======================================================== -->
+
+    <section class="programme-category-section">
+
+      <div class="programme-category-heading">
+
+        <h2>
+          Programme Categories
+        </h2>
+
+        <p>
+          Refer to the faculty or institute associated with your
+          registered postgraduate programme.
+        </p>
+
+      </div>
+
+
+      <div class="programme-category-grid">
+
+        <!-- ===================================================
+             SCIENCE
+        ==================================================== -->
+
+        <article class="programme-category-card">
+
+          <div class="programme-category-title science-category">
+
+            <span class="programme-category-name">
+              SCIENCE
+            </span>
+
+          </div>
+
+
+          <div class="programme-category-content">
+
+            <ul>
+               <li>Example Faculty of Medicine</li>
+               <li>Example Faculty of Health Sciences</li>
+               <li>Example Faculty of Pharmacy</li>
+               <li>Example Faculty of Bioresources and Food Industry</li>
+               <li>Example Faculty of Veterinary Medicine</li>
+              <li>
+                 Example Environmental Research Institute
+              </li>
+            </ul>
+
+
+            <button
+              type="button"
+              class="category-schedule-button science-schedule-button"
+              onclick="openCategorySchedule('Science', this)"
+            >
+              View Science Schedule
+            </button>
+
+          </div>
+
+        </article>
+
+
+        <!-- ===================================================
+             SCIENCE AND TECHNOLOGY
+        ==================================================== -->
+
+        <article class="programme-category-card">
+
+          <div class="programme-category-title technology-category">
+
+            <span class="programme-category-name">
+              SCIENCE &amp; TECHNOLOGY
+            </span>
+
+          </div>
+
+
+          <div class="programme-category-content">
+
+            <ul>
+              <li>
+                 Example Faculty of Informatics and Computing
+              </li>
+
+              <li>
+                 Example Faculty of Innovative Design and Technology
+              </li>
+            </ul>
+
+
+            <button
+              type="button"
+              class="category-schedule-button technology-schedule-button"
+              onclick="openCategorySchedule(
+                'Science & Technology',
+                this
+              )"
+            >
+              View Science &amp; Technology Schedule
+            </button>
+
+          </div>
+
+        </article>
+
+
+        <!-- ===================================================
+             SOCIAL SCIENCES
+        ==================================================== -->
+
+        <article class="programme-category-card">
+
+          <div class="programme-category-title social-category">
+
+            <span class="programme-category-name">
+              SOCIAL SCIENCES
+            </span>
+
+          </div>
+
+
+          <div class="programme-category-content">
+
+            <ul>
+              <li>
+                 Example Faculty of Law and International Relations
+              </li>
+
+              <li>
+                 Example Faculty of Contemporary Studies
+              </li>
+
+              <li>
+                 Example Faculty of Business and Management
+              </li>
+
+              <li>
+                 Example Faculty of Applied Social Sciences
+              </li>
+
+              <li>
+                 Example Faculty of General Studies
+              </li>
+
+              <li>
+                 Example Faculty of Languages and Communication
+              </li>
+
+              <li>
+                 Example Research Institute for Culture and
+                 Civilization
+              </li>
+            </ul>
+
+
+            <button
+              type="button"
+              class="category-schedule-button social-schedule-button"
+              onclick="openCategorySchedule(
+                'Social Science',
+                this
+              )"
+            >
+              View Social Sciences Schedule
+            </button>
+
+          </div>
+
+        </article>
+
+      </div>
+
+    </section>
+
+
+    <!-- =======================================================
+         2.4 RETURN BUTTON
+    ======================================================== -->
+
+    <section class="category-return-section">
+
+      <button
+        type="button"
+        class="back-button"
+        onclick="navigateToPage('home', this)"
+      >
+        ← Return to Class Schedule
+      </button>
+
+    </section>
+
+  </main>
+
+
+  <!-- =========================================================
+       3. SHARED FOOTER
+  ========================================================== -->
+
+  <?!= include('footer'); ?>
+
+
+  <!-- =========================================================
+       4. SHARED JAVASCRIPT
+  ========================================================== -->
+
+  <?!= include('scripts'); ?>
+
+</body>
+</html>
